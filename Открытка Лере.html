@@ -1,0 +1,310 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Для Леры</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@300;800&family=Caveat:wght@700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --accent: #ff007a;
+            --bg: #050510;
+        }
+        body, html {
+            margin: 0; padding: 0;
+            width: 100%; height: 100%;
+            background-color: var(--bg);
+            color: white;
+            font-family: 'Montserrat', sans-serif;
+            overflow: hidden;
+            touch-action: none;
+        }
+
+        canvas {
+            position: fixed;
+            top: 0; left: 0;
+            z-index: 1;
+        }
+
+        .screen {
+            position: fixed;
+            inset: 0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            z-index: 10;
+            transition: opacity 1s ease, transform 1s ease;
+            padding: 20px;
+            text-align: center;
+        }
+
+        .hidden {
+            opacity: 0;
+            pointer-events: none;
+            transform: scale(1.1);
+        }
+
+        .instruction {
+            position: absolute;
+            bottom: 15%;
+            width: 100%;
+            font-size: 12px;
+            letter-spacing: 2px;
+            text-transform: uppercase;
+            opacity: 0.6;
+            animation: pulse 2s infinite;
+            color: #ff007a;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 0.3; }
+            50% { opacity: 0.8; }
+        }
+
+        .reveal-text {
+            font-family: 'Caveat', cursive;
+            font-size: 2.2rem;
+            line-height: 1.2;
+            text-shadow: 0 0 20px rgba(255, 0, 122, 0.4);
+            z-index: 5;
+        }
+
+        #scratch-canvas {
+            z-index: 15;
+            cursor: crosshair;
+            position: absolute;
+            top: 0;
+            left: 0;
+        }
+
+        .final-card {
+            background: rgba(255, 255, 255, 0.03);
+            backdrop-filter: blur(20px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 35px;
+            padding: 40px 25px;
+            width: 90%;
+            max-width: 340px;
+            box-shadow: 0 30px 60px rgba(0,0,0,0.6);
+            transform: translateZ(50px);
+        }
+
+        .heart-btn {
+            background: var(--accent);
+            width: 65px;
+            height: 65px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 24px;
+            box-shadow: 0 0 25px var(--accent);
+            margin-top: 30px;
+            border: none;
+            cursor: pointer;
+        }
+
+        /* Плавное появление финального признания */
+        #love-note {
+            transition: opacity 2s ease;
+            color: #ff85b9;
+        }
+    </style>
+</head>
+<body>
+
+    <canvas id="bg-canvas"></canvas>
+
+    <!-- ЭКРАН 1: Приветствие -->
+    <div id="step-1" class="screen">
+        <h2 class="text-[10px] tracking-[0.6em] text-pink-500 mb-4 font-bold">EDITION 2026</h2>
+        <h1 class="text-6xl font-black mb-6 tracking-tighter">LERA</h1>
+        <div class="w-12 h-[2px] bg-pink-500 mb-8 opacity-50"></div>
+        <p class="text-xs font-light leading-relaxed max-w-[220px] opacity-60 uppercase tracking-widest">
+            Твоя личная вселенная готова к запуску.
+        </p>
+        <button onclick="nextStep(1)" class="heart-btn animate-pulse">✨</button>
+    </div>
+
+    <!-- ЭКРАН 2: Стирание -->
+    <div id="step-2" class="screen hidden">
+        <div class="reveal-text">
+            Лера, ты самая<br>удивительная девушка<br>в этом мире!
+        </div>
+        <canvas id="scratch-canvas"></canvas>
+        <div class="instruction">Проведи пальцем по экрану</div>
+    </div>
+
+    <!-- ЭКРАН 3: Финал -->
+    <div id="step-3" class="screen hidden">
+        <div class="final-card">
+            <h2 class="text-2xl font-black mb-4">С Днём Рождения!</h2>
+            <p class="text-sm font-light mb-8 opacity-70 leading-relaxed">
+                Пусть этот год станет временем твоих самых смелых открытий и искренней радости.
+            </p>
+            <div id="love-note" class="text-xl font-medium italic opacity-0">
+                Я очень рад, что ты рядом.
+            </div>
+            <div class="text-3xl mt-8">🎈✨</div>
+        </div>
+        <p class="mt-8 text-[9px] uppercase tracking-[0.3em] opacity-30">Наклоняй устройство</p>
+    </div>
+
+    <script>
+        const bgCanvas = document.getElementById('bg-canvas');
+        const bgCtx = bgCanvas.getContext('2d');
+        const scratchCanvas = document.getElementById('scratch-canvas');
+        const scratchCtx = scratchCanvas.getContext('2d');
+
+        let width, height;
+        let particles = [];
+        let hearts = [];
+        let gravity = { x: 0, y: 0.2 };
+        let scratchedPercent = 0;
+        let isTransitioning = false;
+
+        function init() {
+            width = window.innerWidth;
+            height = window.innerHeight;
+            bgCanvas.width = width;
+            bgCanvas.height = height;
+            scratchCanvas.width = width;
+            scratchCanvas.height = height;
+            
+            drawScratchLayer();
+            
+            particles = [];
+            for(let i=0; i<80; i++) {
+                particles.push({
+                    x: Math.random() * width,
+                    y: Math.random() * height,
+                    r: Math.random() * 1.5,
+                    speed: Math.random() * 0.3 + 0.1
+                });
+            }
+        }
+
+        function drawScratchLayer() {
+            scratchCtx.fillStyle = '#0a0a1a';
+            scratchCtx.fillRect(0, 0, width, height);
+            
+            for(let i=0; i<300; i++) {
+                scratchCtx.fillStyle = `rgba(255, 0, 122, ${Math.random() * 0.2})`;
+                scratchCtx.beginPath();
+                scratchCtx.arc(Math.random()*width, Math.random()*height, Math.random()*2, 0, Math.PI*2);
+                scratchCtx.fill();
+            }
+            
+            scratchCtx.globalCompositeOperation = 'destination-out';
+        }
+
+        function handleScratch(e) {
+            if (isTransitioning) return;
+            const touch = e.touches ? e.touches[0] : e;
+            const x = touch.clientX;
+            const y = touch.clientY;
+            
+            scratchCtx.beginPath();
+            scratchCtx.arc(x, y, 40, 0, Math.PI * 2);
+            scratchCtx.fill();
+
+            scratchedPercent++;
+            if(scratchedPercent > 100) {
+                isTransitioning = true;
+                setTimeout(() => nextStep(2), 1500);
+            }
+        }
+
+        scratchCanvas.addEventListener('touchmove', (e) => {
+            e.preventDefault();
+            handleScratch(e);
+        }, { passive: false });
+
+        scratchCanvas.addEventListener('mousemove', handleScratch);
+
+        function nextStep(current) {
+            document.getElementById(`step-${current}`).classList.add('hidden');
+            const next = document.getElementById(`step-${current + 1}`);
+            
+            setTimeout(() => {
+                document.getElementById(`step-${current}`).style.display = 'none';
+                if (next) {
+                    next.classList.remove('hidden');
+                    if (current === 2) {
+                        initHearts();
+                        setTimeout(() => {
+                            document.getElementById('love-note').classList.remove('opacity-0');
+                        }, 1000);
+                    }
+                }
+            }, 1000);
+            
+            if (current === 2 && typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
+                DeviceOrientationEvent.requestPermission();
+            }
+        }
+
+        function initHearts() {
+            const emojis = ['💖', '✨', '🌸', '💜'];
+            for(let i=0; i<15; i++) {
+                hearts.push({
+                    x: Math.random() * width,
+                    y: Math.random() * height,
+                    vx: Math.random() * 2 - 1,
+                    vy: Math.random() * 2 - 1,
+                    size: Math.random() * 15 + 15,
+                    emoji: emojis[Math.floor(Math.random()*emojis.length)]
+                });
+            }
+        }
+
+        window.addEventListener('deviceorientation', (e) => {
+            gravity.x = (e.gamma || 0) / 40; 
+            gravity.y = (e.beta || 0) / 40;
+        });
+
+        function animate() {
+            bgCtx.clearRect(0, 0, width, height);
+            
+            bgCtx.fillStyle = 'rgba(255, 255, 255, 0.5)';
+            particles.forEach(p => {
+                p.y += p.speed;
+                if(p.y > height) p.y = 0;
+                bgCtx.beginPath();
+                bgCtx.arc(p.x, p.y, p.r, 0, Math.PI*2);
+                bgCtx.fill();
+            });
+
+            if (hearts.length > 0) {
+                hearts.forEach(h => {
+                    h.vx += gravity.x * 0.05;
+                    h.vy += gravity.y * 0.05;
+                    h.vx *= 0.99;
+                    h.vy *= 0.99;
+                    h.x += h.vx;
+                    h.y += h.vy;
+
+                    if(h.x < 0) { h.x = 0; h.vx *= -0.6; }
+                    if(h.x > width) { h.x = width; h.vx *= -0.6; }
+                    if(h.y < 0) { h.y = 0; h.vy *= -0.6; }
+                    if(h.y > height) { h.y = height; h.vy *= -0.6; }
+
+                    bgCtx.font = `${h.size}px serif`;
+                    bgCtx.fillText(h.emoji, h.x, h.y);
+                });
+            }
+
+            requestAnimationFrame(animate);
+        }
+
+        window.onload = () => {
+            init();
+            animate();
+        };
+
+        window.addEventListener('resize', init);
+    </script>
+</body>
+</html>
